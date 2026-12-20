@@ -1,6 +1,6 @@
 {
   "name": "@dkhrunov/apollo-angular-resource",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/dkhrunov/apollo-angular-resource"
