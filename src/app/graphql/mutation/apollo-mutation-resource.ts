@@ -1,7 +1,7 @@
 import {
   inject,
   ResourceRef,
-  ResourceOptions,
+  type BaseResourceOptions,
   signal,
   WritableSignal,
   computed,
@@ -18,29 +18,41 @@ import { Apollo } from "apollo-angular";
 import { tap, map, takeUntil, fromEvent } from "rxjs";
 import { rxResource } from "@angular/core/rxjs-interop";
 import { GraphQLFormattedError } from "graphql";
+import { getGraphQLErrors } from "../internal";
 
-export type MutationResourceOptions<
+export type ApolloMutationResourceOptions<
   TData,
-  TVariables extends OperationVariables
-> = Omit<MutationOptions<TData, TVariables>, "mutation"> &
-  Pick<ResourceOptions<TData, TVariables>, "equal" | "injector"> & {
+  TVariables extends OperationVariables,
+> = Partial<Omit<MutationOptions<TData, TVariables>, "mutation">> &
+  Pick<
+    BaseResourceOptions<TData | null | undefined, TVariables>,
+    "equal" | "injector"
+  > & {
     client?: string;
+    variables?: TVariables;
   };
 
-export interface MutationResourceRef<
+export interface ApolloMutationResourceRef<
   TData,
-  TVariables extends OperationVariables
+  TVariables extends OperationVariables,
 > extends ResourceRef<TData> {
   variables: WritableSignal<TVariables>;
   errors: Signal<readonly GraphQLFormattedError[] | undefined>;
   extensions: Signal<Record<string, any> | undefined>;
 }
 
-export const mutationResource = <TData, TVariables extends OperationVariables>(
+export const apolloMutationResource = <
+  TData,
+  TVariables extends OperationVariables,
+>(
   document: DocumentNode | TypedDocumentNode<TData, TVariables>,
-  options: MutationResourceOptions<TData, TVariables> = {}
-): MutationResourceRef<TData | null | undefined, TVariables> => {
-  const { variables: variablesValue, ...restOptions } = options ?? {};
+  options: ApolloMutationResourceOptions<TData, TVariables> = {},
+): ApolloMutationResourceRef<TData | null | undefined, TVariables> => {
+  const {
+    variables: variablesValue,
+    client: clientName,
+    ...restOptions
+  } = options ?? {};
 
   const variables = signal<TVariables>(variablesValue ?? ({} as TVariables));
 
@@ -49,35 +61,40 @@ export const mutationResource = <TData, TVariables extends OperationVariables>(
   const value = signal<TData | null | undefined>(undefined);
 
   const errors = signal<readonly GraphQLFormattedError[] | undefined>(
-    undefined
+    undefined,
   );
 
   const extensions = signal<Record<string, any> | undefined>(undefined);
 
   const apollo = inject(Apollo);
 
-  const client = restOptions.client ? apollo.use(restOptions.client) : apollo;
+  const client = clientName ? apollo.use(clientName) : apollo;
 
-  const resourceRef = rxResource<TData | null | undefined, TVariables>({
-    request: () => variables(),
-    loader: ({ abortSignal }) => {
+  const idle = signal(true);
+
+  const resourceRef = rxResource<
+    TData | null | undefined,
+    TVariables | undefined
+  >({
+    params: () => (idle() ? undefined : variables()),
+    stream: ({ params, abortSignal }) => {
       const abortSignal$ = fromEvent(abortSignal, "abort");
 
       const ref = client
         .mutate({
           mutation: document,
-          variables: variables(),
+          variables: params,
           ...restOptions,
         })
         .pipe(
           tap((x) => {
             loading.set(x.loading ?? false);
             value.set(x.data);
-            errors.set(x.errors);
+            errors.set(getGraphQLErrors(x.error));
             extensions.set(x.extensions);
           }),
           map((x) => x.data),
-          takeUntil(abortSignal$)
+          takeUntil(abortSignal$),
         );
 
       ref.subscribe();
@@ -92,9 +109,19 @@ export const mutationResource = <TData, TVariables extends OperationVariables>(
 
   const isLoading = computed(() => originIsLoading() || loading());
 
-  const reload = (vars: TVariables) => {
-    variables.set(vars);
-    return true;
+  const originReload = resourceRef.reload.bind(resourceRef);
+
+  const reload = (vars?: TVariables) => {
+    if (vars) {
+      variables.set(vars);
+    }
+
+    if (idle()) {
+      idle.set(false);
+      return true;
+    }
+
+    return originReload();
   };
 
   return Object.assign(resourceRef, {
@@ -104,14 +131,14 @@ export const mutationResource = <TData, TVariables extends OperationVariables>(
     errors,
     extensions,
     reload,
-  });
+  }) as ApolloMutationResourceRef<TData | null | undefined, TVariables>;
 };
 
 /**
  * Wraps an equality function to handle either value being `undefined` or `null`.
  */
 function wrapEqualityFn<T>(
-  equal: ValueEqualityFn<T>
+  equal: ValueEqualityFn<T>,
 ): ValueEqualityFn<T | null | undefined> {
   return (a, b) =>
     a === undefined || a === null || b === undefined || b === null

@@ -1,7 +1,7 @@
 import {
   inject,
   ResourceRef,
-  ResourceOptions,
+  type BaseResourceOptions,
   signal,
   WritableSignal,
   computed,
@@ -14,29 +14,30 @@ import {
   DocumentNode,
   TypedDocumentNode,
   QueryOptions,
-  ApolloError,
   NetworkStatus,
+  type ErrorLike,
 } from "@apollo/client/core";
 import { Apollo } from "apollo-angular";
 import { tap, map, takeUntil, fromEvent } from "rxjs";
-import { ResourceNetworkStatus } from "../internal";
+import { getGraphQLErrors, ResourceNetworkStatus } from "../internal";
 import { rxResource } from "@angular/core/rxjs-interop";
 import { GraphQLFormattedError } from "graphql";
 
-export type QueryResourceOptions<
+export type ApolloWatchQueryResourceOptions<
   TData,
   TVariables extends OperationVariables,
-> = Omit<QueryOptions<TVariables, TData>, "query"> &
-  Pick<ResourceOptions<TData, TVariables>, "equal" | "injector"> & {
+> = Partial<Omit<QueryOptions<TVariables, TData>, "query">> &
+  Pick<BaseResourceOptions<TData | undefined, TVariables>, "equal" | "injector"> & {
     client?: string;
+    variables?: TVariables;
   };
 
-export interface QueryResourceRef<
+export interface ApolloWatchQueryResourceRef<
   TData,
   TVariables extends OperationVariables,
-> extends ResourceRef<TData> {
+> extends ResourceRef<TData | undefined> {
   variables: WritableSignal<TVariables>;
-  error: Signal<ApolloError | undefined>;
+  error: Signal<ErrorLike | undefined>;
   errors: Signal<readonly GraphQLFormattedError[] | undefined>;
   networkStatus: Signal<NetworkStatus | undefined>;
   partial: Signal<boolean | undefined>;
@@ -45,11 +46,15 @@ export interface QueryResourceRef<
   stopPolling: () => void;
 }
 
-export const queryResource = <TData, TVariables extends OperationVariables>(
+export const apolloWatchQueryResource = <
+  TData,
+  TVariables extends OperationVariables,
+>(
   document: DocumentNode | TypedDocumentNode<TData, TVariables>,
-  options: QueryResourceOptions<TData, TVariables> = {},
-): QueryResourceRef<TData, TVariables> => {
-  const { variables: variablesValue, ...restOptions } = options;
+  options: ApolloWatchQueryResourceOptions<TData, TVariables> = {},
+): ApolloWatchQueryResourceRef<TData, TVariables> => {
+  const { variables: variablesValue, client: clientName, ...restOptions } =
+    options;
 
   const variables = signal<TVariables>(variablesValue ?? ({} as TVariables));
 
@@ -57,7 +62,7 @@ export const queryResource = <TData, TVariables extends OperationVariables>(
 
   const value = signal<TData | undefined>(undefined);
 
-  const error = signal<ApolloError | undefined>(undefined);
+  const error = signal<ErrorLike | undefined>(undefined);
 
   const errors = signal<readonly GraphQLFormattedError[] | undefined>(
     undefined,
@@ -69,7 +74,7 @@ export const queryResource = <TData, TVariables extends OperationVariables>(
 
   const apollo = inject(Apollo);
 
-  const client = restOptions.client ? apollo.use(restOptions.client) : apollo;
+  const client = clientName ? apollo.use(clientName) : apollo;
 
   const queryRef = client.watchQuery<TData, TVariables>({
     query: document,
@@ -82,9 +87,9 @@ export const queryResource = <TData, TVariables extends OperationVariables>(
     .pipe(
       tap((x) => {
         loading.set(x.loading);
-        value.set(x.data);
+        value.set(x.data as TData | undefined);
         error.set(x.error);
-        errors.set(x.errors);
+        errors.set(getGraphQLErrors(x.error));
         networkStatus.set(x.networkStatus);
         partial.set(x.partial);
       }),
@@ -94,12 +99,12 @@ export const queryResource = <TData, TVariables extends OperationVariables>(
   const variablesEffectRef = effect(() => queryRef.setVariables(variables()));
 
   const resourceRef = rxResource({
-    request: () => variables(),
-    loader: ({ abortSignal }) => {
+    params: () => variables(),
+    stream: ({ abortSignal }) => {
       const abortSignal$ = fromEvent(abortSignal, "abort");
 
       return queryRef.valueChanges.pipe(
-        map((x) => x.data),
+        map((x) => x.data as TData | undefined),
         takeUntil(abortSignal$),
       );
     },
@@ -163,5 +168,5 @@ export const queryResource = <TData, TVariables extends OperationVariables>(
     startPolling,
     stopPolling,
     destroy,
-  });
+  }) as ApolloWatchQueryResourceRef<TData, TVariables>;
 };

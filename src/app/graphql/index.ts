@@ -1,17 +1,14 @@
 export {
-  MutationResourceOptions,
-  MutationResourceRef,
-  mutationResource,
-  LazyMutationLoadFunction,
-  LazyMutationResourceRef,
-  lazyMutationResource,
+  ApolloMutationResourceOptions,
+  ApolloMutationResourceRef,
+  apolloMutationResource,
 } from "./mutation";
 
 export {
-  QueryResourceOptions,
-  QueryResourceRef,
-  queryResource,
-  LazyQueryLoadFunction,
-  LazyQueryResourceRef,
-  lazyQueryResource,
+  ApolloQueryResourceOptions,
+  ApolloQueryResourceRef,
+  apolloQueryResource,
+  ApolloWatchQueryResourceOptions,
+  ApolloWatchQueryResourceRef,
+  apolloWatchQueryResource,
 } from "./query";

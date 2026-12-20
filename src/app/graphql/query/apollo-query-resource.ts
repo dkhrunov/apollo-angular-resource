@@ -1,7 +1,7 @@
 import {
   inject,
   ResourceRef,
-  ResourceOptions,
+  type BaseResourceOptions,
   signal,
   WritableSignal,
   computed,
@@ -13,39 +13,45 @@ import {
   DocumentNode,
   TypedDocumentNode,
   QueryOptions,
-  ApolloError,
   NetworkStatus,
+  type ErrorLike,
 } from "@apollo/client/core";
 import { Apollo } from "apollo-angular";
 import { tap, map } from "rxjs";
 
-export type InstantQueryResourceOptions<
+export type ApolloQueryResourceOptions<
   TData,
-  TVariables extends OperationVariables
-> = Omit<QueryOptions<TVariables, TData>, "query"> &
-  Pick<ResourceOptions<TData, TVariables>, "equal" | "injector"> & {
+  TVariables extends OperationVariables,
+> = Partial<Omit<QueryOptions<TVariables, TData>, "query">> &
+  Pick<BaseResourceOptions<TData | undefined, TVariables>, "equal" | "injector"> & {
     client?: string;
+    variables?: TVariables;
     abortSignal?: AbortSignal;
   };
 
-export interface InstantQueryResourceRef<
+export interface ApolloQueryResourceRef<
   TData,
-  TVariables extends OperationVariables
-> extends ResourceRef<TData> {
+  TVariables extends OperationVariables,
+> extends ResourceRef<TData | undefined> {
   variables: WritableSignal<TVariables>;
-  error: Signal<ApolloError | undefined>;
+  error: Signal<ErrorLike | undefined>;
   networkStatus: Signal<NetworkStatus | undefined>;
   partial: Signal<boolean | undefined>;
 }
 
-export const instantQueryResource = <
+export const apolloQueryResource = <
   TData,
-  TVariables extends OperationVariables
+  TVariables extends OperationVariables,
 >(
   query: DocumentNode | TypedDocumentNode<TData, TVariables>,
-  options?: InstantQueryResourceOptions<TData, TVariables>
-): InstantQueryResourceRef<TData, TVariables> => {
-  const { variables: variablesValue, ...restOptions } = options ?? {};
+  options?: ApolloQueryResourceOptions<TData, TVariables>,
+): ApolloQueryResourceRef<TData, TVariables> => {
+  const {
+    variables: variablesValue,
+    client: clientName,
+    abortSignal: _abortSignal,
+    ...restOptions
+  } = options ?? {};
 
   const variables = signal<TVariables>(variablesValue ?? ({} as TVariables));
 
@@ -53,7 +59,7 @@ export const instantQueryResource = <
 
   const value = signal<TData | undefined>(undefined);
 
-  const error = signal<ApolloError | undefined>(undefined);
+  const error = signal<ErrorLike | undefined>(undefined);
 
   const networkStatus = signal<NetworkStatus>(NetworkStatus.loading);
 
@@ -61,27 +67,31 @@ export const instantQueryResource = <
 
   const apollo = inject(Apollo);
 
-  const client = restOptions.client ? apollo.use(restOptions.client) : apollo;
+  const client = clientName ? apollo.use(clientName) : apollo;
 
   const resourceRef = rxResource({
-    request: () => variables(),
-    loader: ({ request }) => {
+    params: () => variables(),
+    stream: ({ params }) => {
+      loading.set(true);
+      networkStatus.set(NetworkStatus.loading);
+
       return client
         .query({
           query,
-          variables: request,
+          variables: params,
           ...restOptions,
         })
         .pipe(
-          tap((x) => console.log(x)),
           tap((x) => {
-            loading.set(x.loading);
-            value.set(x.data);
+            loading.set(false);
+            value.set(x.data as TData | undefined);
             error.set(x.error);
-            networkStatus.set(x.networkStatus);
-            partial.set(x.partial);
+            networkStatus.set(
+              x.error ? NetworkStatus.error : NetworkStatus.ready,
+            );
+            partial.set(undefined);
           }),
-          map((x) => x.data)
+          map((x) => x.data as TData | undefined),
         );
     },
     equal: options?.equal,
@@ -99,5 +109,5 @@ export const instantQueryResource = <
     error,
     networkStatus,
     partial,
-  });
+  }) as ApolloQueryResourceRef<TData, TVariables>;
 };

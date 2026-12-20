@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { JsonPipe } from "@angular/common";
 import { gql } from "apollo-angular";
-import { lazyQueryResource, lazyMutationResource } from "./graphql";
+import { apolloWatchQueryResource, apolloMutationResource } from "./graphql";
 
 type QueryRequest = { offset?: number; limit?: number };
 
@@ -50,7 +50,6 @@ const queryDocument = gql<QueryResponse, QueryRequest>`
     </ul>
 
     <div class="buttons">
-      <button (click)="load()">load</button>
       <button (click)="reload()">reload</button>
     </div>
 
@@ -75,20 +74,10 @@ const queryDocument = gql<QueryResponse, QueryRequest>`
   `,
 })
 export class QueryExampleComponent {
-  protected readonly query = lazyQueryResource(queryDocument, {
+  protected readonly query = apolloWatchQueryResource(queryDocument, {
     fetchPolicy: "no-cache",
     variables: { offset: 0, limit: 3 },
   });
-
-  // protected readonly loadResource = lazyResource(() =>
-  //   queryResource(queryDocument, {
-  //     variables: { offset: 0, limit: 3 },
-  //   })
-  // );
-
-  protected load(): void {
-    this.query.load({ offset: 0, limit: 3 });
-  }
 
   protected reload(): void {
     this.query.reload({ offset: 9 });
@@ -182,7 +171,7 @@ const mutationDocument = gql<MutationResponse, MutationRequest>`
   `,
 })
 export class MutationExampleComponent {
-  protected readonly mutation = lazyMutationResource(mutationDocument, {
+  protected readonly mutation = apolloMutationResource(mutationDocument, {
     fetchPolicy: "no-cache",
     variables: {
       objects: [{ id: "abcd1", name: "test", rocket: "crew dragon" }],
@@ -190,7 +179,7 @@ export class MutationExampleComponent {
   });
 
   protected mutate(): void {
-    this.mutation.mutate();
+    this.mutation.reload();
   }
 
   protected reload(): void {
