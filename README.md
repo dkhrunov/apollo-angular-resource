@@ -20,4 +20,4 @@ The demo uses the public GraphQLZero API at `https://graphqlzero.almansi.me/api`
 
 ## Release
 
-Pushes to `main`, `master`, or `development` run semantic-release and publish the library to public npm. Set the `NPM_TOKEN` repository secret before the first release.
+Pushes to `main` run semantic-release and publish the library to public npm. Set the `NPM_TOKEN` repository secret before the first release.

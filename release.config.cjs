@@ -1,6 +1,6 @@
 /** @type {import('semantic-release').GlobalConfig} */
 module.exports = {
-  branches: ["main", "master", "development"],
+  branches: ["main"],
   tagFormat: "v${version}",
   plugins: [
     [
