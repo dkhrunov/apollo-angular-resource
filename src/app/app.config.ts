@@ -1,11 +1,3 @@
-/*!
- * @license
- * Copyright Google LLC All Rights Reserved.
- *
- * Use of this source code is governed by an MIT-style license that can be
- * found in the LICENSE file at https://angular.dev/license
- */
-
 import { APOLLO_FLAGS, provideApollo } from "apollo-angular";
 import { HttpLink } from "apollo-angular/http";
 import { provideHttpClient, withXhr } from "@angular/common/http";
@@ -20,16 +12,14 @@ export const appConfig: ApplicationConfig = {
 
       return {
         link: httpLink.create({
-          uri: "https://spacex-production.up.railway.app/",
+          uri: "https://graphqlzero.almansi.me/api",
         }),
         cache: new InMemoryCache(),
-        // other options...
       };
     }),
     {
       provide: APOLLO_FLAGS,
       useValue: {
-        useInitialLoading: true,
         useMutationLoading: true,
       },
     },

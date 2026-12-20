@@ -1,0 +1,23 @@
+{
+  "name": "@dkhrunov/apollo-angular-resource",
+  "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dkhrunov/apollo-angular-resource"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.0.0",
+    "@apollo/client": "^4.0.0",
+    "apollo-angular": "^14.0.0",
+    "graphql": "^16.0.0 || ^17.0.0",
+    "rxjs": "^7.8.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

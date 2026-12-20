@@ -1,13 +1,18 @@
 {
-  "name": "angular.dev",
+  "name": "apollo-angular-resource-workspace",
   "version": "0.0.0",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dkhrunov/apollo-angular-resource"
+  },
   "scripts": {
     "ng": "ng",
-    "start": "NG_BUILD_PARALLEL_TS=0 ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development"
+    "start": "ng serve demo",
+    "build": "ng build apollo-angular-resource",
+    "build:demo": "ng build demo",
+    "watch": "ng build apollo-angular-resource --watch --configuration development"
   },
-  "private": true,
   "dependencies": {
     "@angular/animations": "^22.3.4",
     "@angular/cdk": "^22.3.4",
@@ -28,6 +33,11 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^10.0.1",
+    "conventional-changelog-conventionalcommits": "^8.0.0",
+    "ng-packagr": "^22.3.0",
+    "semantic-release": "^24.2.9",
     "typescript": "~6.0.3"
   }
 }
