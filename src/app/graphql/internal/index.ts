@@ -1,3 +1,2 @@
-export * from "./resource-network-status";
 export * from "./graphql-errors";
-
+export * from "./apollo-resource";

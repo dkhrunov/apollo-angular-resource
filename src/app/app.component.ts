@@ -1,7 +1,7 @@
-import { Component, ChangeDetectionStrategy } from "@angular/core";
+import { Component, ChangeDetectionStrategy, signal } from "@angular/core";
 import { JsonPipe } from "@angular/common";
 import { gql } from "apollo-angular";
-import { apolloWatchQueryResource, apolloMutationResource } from "./graphql";
+import { queryResource, mutationResource } from "./graphql";
 
 type QueryRequest = { offset?: number; limit?: number };
 
@@ -36,7 +36,7 @@ const queryDocument = gql<QueryResponse, QueryRequest>`
     </ul>
 
     <h3>Данные:</h3>
-    <pre>{{ query.value() ?? null | json }}</pre>
+    <pre>{{ query.hasValue() ? (query.value() | json) : null }}</pre>
     <br />
 
     <h3>Ошибки:</h3>
@@ -51,6 +51,7 @@ const queryDocument = gql<QueryResponse, QueryRequest>`
 
     <div class="buttons">
       <button (click)="reload()">reload</button>
+      <button (click)="refetch()">refetch</button>
     </div>
 
     <div class="buttons">
@@ -74,21 +75,30 @@ const queryDocument = gql<QueryResponse, QueryRequest>`
   `,
 })
 export class QueryExampleComponent {
-  protected readonly query = apolloWatchQueryResource(queryDocument, {
+  protected readonly offset = signal(0);
+  protected readonly limit = signal(3);
+
+  protected readonly query = queryResource({
+    query: queryDocument,
     fetchPolicy: "no-cache",
-    variables: { offset: 0, limit: 3 },
+    params: () => ({ offset: this.offset(), limit: this.limit() }),
   });
 
   protected reload(): void {
-    this.query.reload({ offset: 9 });
+    this.query.reload();
+  }
+
+  protected refetch(): void {
+    void this.query.refetch({ offset: 9, limit: this.limit() });
   }
 
   protected setVariables(): void {
-    this.query.variables.set({ offset: 0, limit: 3 });
+    this.offset.set(0);
+    this.limit.set(3);
   }
 
   protected updateVariables(): void {
-    this.query.variables.update((x) => ({ ...x, offset: 3 }));
+    this.offset.set(3);
   }
 
   protected startPolling(time: number): void {
@@ -139,7 +149,7 @@ const mutationDocument = gql<MutationResponse, MutationRequest>`
     </ul>
 
     <h3>Данные:</h3>
-    <pre>{{ mutation.value() ?? null | json }}</pre>
+    <pre>{{ mutation.hasValue() ? (mutation.value() | json) : null }}</pre>
     <br />
 
     <h3>Ошибки:</h3>
@@ -171,15 +181,17 @@ const mutationDocument = gql<MutationResponse, MutationRequest>`
   `,
 })
 export class MutationExampleComponent {
-  protected readonly mutation = apolloMutationResource(mutationDocument, {
+  protected readonly objects = signal([
+    { id: "abcd1", name: "test", rocket: "crew dragon" },
+  ]);
+
+  protected readonly mutation = mutationResource({
+    mutation: mutationDocument,
     fetchPolicy: "no-cache",
-    variables: {
-      objects: [{ id: "abcd1", name: "test", rocket: "crew dragon" }],
-    },
   });
 
   protected mutate(): void {
-    this.mutation.reload();
+    this.mutation.mutate({ objects: this.objects() });
   }
 
   protected reload(): void {
@@ -187,21 +199,14 @@ export class MutationExampleComponent {
   }
 
   protected setVariables(): void {
-    this.mutation.variables.set({
-      objects: [{ id: "abcd2", name: "test2", rocket: "crew dragon" }],
-    });
+    this.objects.set([{ id: "abcd2", name: "test2", rocket: "crew dragon" }]);
   }
 
   protected updateVariables(): void {
-    this.mutation.variables.update((x) => {
-      return {
-        ...x,
-        objects: [
-          ...x.objects,
-          { id: "99", name: "99", rocket: "crew dragon" },
-        ],
-      };
-    });
+    this.objects.update((objects) => [
+      ...objects,
+      { id: "99", name: "99", rocket: "crew dragon" },
+    ]);
   }
 }
 

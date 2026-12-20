@@ -1,1 +1,1 @@
-export * from "./apollo-mutation-resource";
+export * from "./mutation-resource";

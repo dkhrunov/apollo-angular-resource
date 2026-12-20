@@ -1,2 +1,1 @@
-export * from "./apollo-query-resource";
-export * from "./apollo-watch-query-resource";
+export * from "./query-resource";

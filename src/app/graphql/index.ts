@@ -1,14 +1,11 @@
 export {
-  ApolloMutationResourceOptions,
-  ApolloMutationResourceRef,
-  apolloMutationResource,
+  MutationResourceOptions,
+  MutationResourceRef,
+  mutationResource,
 } from "./mutation";
 
 export {
-  ApolloQueryResourceOptions,
-  ApolloQueryResourceRef,
-  apolloQueryResource,
-  ApolloWatchQueryResourceOptions,
-  ApolloWatchQueryResourceRef,
-  apolloWatchQueryResource,
+  QueryResourceOptions,
+  QueryResourceRef,
+  queryResource,
 } from "./query";
